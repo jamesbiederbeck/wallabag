@@ -476,6 +476,10 @@ class EntryRestController extends WallabagRestController
     #[IsGranted('VIEW', subject: 'entry')]
     public function getEntryExportAction(Entry $entry, Request $request, EntriesExport $entriesExport)
     {
+        if ('epub' === $request->attributes->get('_format')) {
+            return $entriesExport->exportEntryEpub($entry, $request);
+        }
+
         return $entriesExport
             ->setEntries($entry)
             ->updateTitle('entry')
