@@ -477,7 +477,12 @@ class EntryRestController extends WallabagRestController
     public function getEntryExportAction(Entry $entry, Request $request, EntriesExport $entriesExport)
     {
         if ('epub' === $request->attributes->get('_format')) {
-            return $entriesExport->exportEntryEpub($entry, $request);
+            $response = $entriesExport->exportEntryEpub($entry, $request);
+            // Inspect the stored placeholder, including errors with a fallback description.
+            $fetchError = str_starts_with(trim(strip_tags($entry->getContent() ?? '')), trim(strip_tags($this->fetchingErrorMessage)));
+            $response->headers->set('X-Wallabag-Fetch-Error', $fetchError ? '1' : '0');
+
+            return $response;
         }
 
         return $entriesExport

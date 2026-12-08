@@ -166,6 +166,7 @@ class EntryRestControllerTest extends WallabagApiTestCase
         $this->assertTrue($response->headers->hasCacheControlDirective('private'));
         $this->assertTrue($response->headers->hasCacheControlDirective('no-cache'));
         $this->assertFalse($response->headers->has('Content-Length'));
+        $this->assertSame('0', $response->headers->get('X-Wallabag-Fetch-Error'));
 
         $client = $this->createAuthorizedClient();
         $client->request('GET', $url, [], [], ['HTTP_IF_NONE_MATCH' => $etag]);
@@ -181,6 +182,32 @@ class EntryRestControllerTest extends WallabagApiTestCase
         $this->assertSame($etag, $response->getEtag());
         $this->assertSame((string) \strlen($response->getContent()), $response->headers->get('Content-Length'));
         $this->assertStringStartsWith('PK', $response->getContent());
+    }
+
+    public function testExportEntryEpubFetchErrorHeader(): void
+    {
+        $container = $this->client->getContainer();
+        $em = $container->get(EntityManagerInterface::class);
+        $entry = new Entry($this->user);
+        $entry->setUrl('https://example.org/epub-fetch-error');
+        $entry->setTitle('Failed extraction');
+        $entry->setContent($container->getParameter('wallabag.fetching_error_message') . '<p>Fallback description.</p>');
+        $em->persist($entry);
+        $em->flush();
+        $id = $entry->getId();
+
+        $client = $this->createAuthorizedClient();
+        $client->request('HEAD', '/api/entries/' . $id . '/export.epub');
+        $response = $client->getResponse();
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('1', $response->headers->get('X-Wallabag-Fetch-Error'));
+        $this->assertSame('', $response->getContent());
+
+        $em = $client->getContainer()->get(EntityManagerInterface::class);
+        $entry = $em->find(Entry::class, $id);
+        \assert($entry instanceof Entry);
+        $em->remove($entry);
+        $em->flush();
     }
 
     public function testGetOneEntryWrongUser(): void
